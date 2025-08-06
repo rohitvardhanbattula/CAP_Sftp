@@ -1,0 +1,132 @@
+_schema-version: 3.3.0
+ID: sftptest
+description: A simple CAP project.
+version: 1.0.0
+modules:
+- name: sftptest-srv
+  type: nodejs
+  path: gen/srv
+  requires:
+  - name: sftptest-auth
+  - name: sftptest-destination
+  provides:
+  - name: srv-api
+    properties:
+      srv-url: ${default-url}
+  parameters:
+    buildpack: nodejs_buildpack
+    instances: 1
+  build-parameters:
+    builder: npm-ci
+- name: sftptest-app-deployer
+  type: com.sap.application.content
+  path: gen
+  requires:
+  - name: sftptest-html5-repo-host
+    parameters:
+      content-target: true
+  build-parameters:
+    build-result: app/
+    requires:
+    - artifacts:
+      - sftp.zip
+      name: sftptestsftp
+      target-path: app/
+- name: sftptestsftp
+  type: html5
+  path: app/sftp
+  build-parameters:
+    build-result: dist
+    builder: custom
+    commands:
+    - npm install
+    - npm run build:cf
+    supported-platforms: []
+- name: sftptest-destination-content
+  type: com.sap.application.content
+  requires:
+  - name: sftptest-destination
+    parameters:
+      content-target: true
+  - name: sftptest-html5-repo-host
+    parameters:
+      service-key:
+        name: sftptest-html5-repo-host-key
+  - name: sftptest-auth
+    parameters:
+      service-key:
+        name: sftptest-auth-key
+  parameters:
+    content:
+      instance:
+        destinations:
+        - Name: sftptest_html_repo_host
+          ServiceInstanceName: sftptest-html5-service
+          ServiceKeyName: sftptest-html5-repo-host-key
+          sap.cloud.service: sftptest
+        - Authentication: OAuth2UserTokenExchange
+          Name: sftptest_uaa
+          ServiceInstanceName: sftptest-xsuaa-service
+          ServiceKeyName: sftptest-auth-key
+          sap.cloud.service: sftptest
+        existing_destinations_policy: update
+  build-parameters:
+    no-source: true
+resources:
+- name: sftptest-auth
+  type: org.cloudfoundry.managed-service
+  parameters:
+    config:
+      tenant-mode: dedicated
+      xsappname: sftptest
+    path: ./xs-security.json
+    service: xsuaa
+    service-name: sftptest-xsuaa-service
+    service-plan: application
+- name: sftptest-destination
+  type: org.cloudfoundry.managed-service
+  parameters:
+    config:
+      HTML5Runtime_enabled: true
+      init_data:
+        instance:
+          destinations:
+          - Authentication: NoAuthentication
+            HTML5.DynamicDestination: true
+            HTML5.ForwardAuthToken: true
+            Name: srv-api
+            ProxyType: Internet
+            Type: HTTP
+            URL: ~{srv-api/srv-url}
+          - Authentication: NoAuthentication
+            Name: ui5
+            ProxyType: Internet
+            Type: HTTP
+            URL: https://ui5.sap.com
+          - Authentication: NoAuthentication
+            HTML5.DynamicDestination: true
+            HTML5.ForwardAuthToken: true
+            Name: sftptest-srv-api
+            ProxyType: Internet
+            Type: HTTP
+            URL: ~{srv-api/srv-url}
+          existing_destinations_policy: update
+    service: destination
+    service-plan: lite
+  requires:
+  - name: srv-api
+- name: sftptest-html5-repo-host
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: html5-apps-repo
+    service-name: sftptest-html5-service
+    service-plan: app-host
+parameters:
+  deploy_mode: html5-repo
+  enable-parallel-deployments: true
+build-parameters:
+  before-all:
+  - builder: custom
+    commands:
+    - npm ci
+    - npx cds build --production

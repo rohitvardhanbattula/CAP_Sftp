@@ -1,0 +1,48 @@
+{
+  "name": "sftptest",
+  "version": "1.0.0",
+  "description": "A simple CAP project.",
+  "repository": "<Add your repository here>",
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@sap-cloud-sdk/connectivity": "^4.0.2",
+    "@sap/cds": "^8",
+    "@sap/xsenv": "^5.6.1",
+    "@sap/xssec": "^4",
+    "dotenv": "^16.5.0",
+    "express": "^4",
+    "ssh2-sftp-client": "^12.0.0"
+  },
+  "devDependencies": {
+    "@cap-js/cds-types": "^0.10.0",
+    "@cap-js/sqlite": "^1",
+    "@sap/cds-dk": "^9.1.1",
+    "mbt": "^1.2.29",
+    "rimraf": "^5.0.5"
+  },
+  "scripts": {
+    "start": "cds-serve",
+    "watch-sftp": "cds watch --open sftp/webapp/index.html?sap-ui-xx-viewCache=false",
+    "undeploy": "cf undeploy sftptest --delete-services --delete-service-keys --delete-service-brokers",
+    "build": "rimraf resources mta_archives && mbt build --mtar archive",
+    "deploy": "cf deploy mta_archives/archive.mtar --retries 1"
+  },
+  "cds": {
+    "fiori": {
+      "preview": true
+    },
+    "server": {
+      "index": true
+    },
+    "requires": {
+      "destinations": true,
+      "[production]": {
+        "auth": {
+          "kind": "xsuaa"
+        }
+      },
+      "html5-runtime": true
+    }
+  }
+}
